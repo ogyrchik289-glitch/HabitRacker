@@ -1,4 +1,5 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 button_add = InlineKeyboardButton(
     text="Добавить привычку📋📝",
@@ -71,4 +72,36 @@ def build_habit_done(habit_id: int) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="❌ Удалить", callback_data=f"delete_{habit_id}")]
     ])
     
+add_not = InlineKeyboardButton(
+    text="Добавить напоминание⏰",
+    callback_data="add_not"
+)
+
+delete_not = InlineKeyboardButton(
+    text="Удалить напоминание🔕",
+    callback_data="delete_not"   
+)
+
+list_not = InlineKeyboardButton(
+    text="Список напоминаний📋",
+    callback_data="list_not"
+)
+
+notifications_kb = InlineKeyboardMarkup(inline_keyboard=[
+    [list_not, add_not],
+])
+
+def build_notifications_keyboard(notifications: list) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for note in notifications:
+        time_str = f"{note['hour']:02d}:{note['minute']:02d}"
+        builder.button(
+            text=f"❌ Удалить {time_str}", 
+            callback_data=f"delnote_{note['id']}"
+        )
+    builder.adjust(1) 
+    builder.row(
+        InlineKeyboardButton(text="🔙 Назад", callback_data="menu")
+    )
     
+    return builder.as_markup()

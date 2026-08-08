@@ -1,22 +1,27 @@
-from aiogram import Router
+import asyncio
+import datetime
+from aiogram import Router, Bot
 from aiogram import F
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import Command
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.context import FSMContext  
 from aiogram.filters import StateFilter
-from keyboards.menu_kb import menu_keyboard, statistic_keyboard, build_habit_keyboard, build_habit_done
+from keyboards.menu_kb import menu_keyboard, statistic_keyboard, build_habit_keyboard, build_habit_done, notifications_kb, build_notifications_keyboard
 from db.models import HabitRepository
 from utils.streak import calculate_streak
-from datetime import date
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.types import InlineKeyboardButton
 from handlers.stats import get_data, build_weekly_chart, build_line_chart, get_data_from_date
 from aiogram.types import BufferedInputFile
-
+import aiosqlite
+from handlers.quotes import get_motivation_quote
 
 handler_router = Router()
 
 class Registration(StatesGroup):
     waiting_name = State()
+    waiting_for_time = State()
     
     
 @handler_router.message(Command("start"))
@@ -69,7 +74,7 @@ async def list_habits(callback_query: CallbackQuery, repo: HabitRepository):
 @handler_router.callback_query(F.data.startswith("done_"))
 async def mark_h_done(callback_query: CallbackQuery, repo: HabitRepository):
     habit_id = int(callback_query.data.split("_")[1])
-    today = date.today().isoformat()
+    today = datetime.date.today().isoformat()
     success = await repo.mark_habit_done(habit_id, today)
     if success:
         await callback_query.message.edit_reply_markup(reply_markup=build_habit_done(habit_id))
@@ -97,7 +102,7 @@ async def show_streak(callback_query: CallbackQuery, repo: HabitRepository):
     if not habits:
         await callback_query.message.answer("У вас ещё нет привычек")
         return
-    today = date.today().isoformat()
+    today = datetime.date.today().isoformat()
     lines = []
     for habit in habits:
         logs = await repo.get_habit_logs(habit["id"], habit["created_at"], today)
@@ -147,7 +152,7 @@ async def show_daily_stats(callback_query: CallbackQuery, repo: HabitRepository)
         return
     completed = 0
     lines = []
-    today = date.today().isoformat()
+    today = datetime.date.today().isoformat()
     for habit in habits:
         done = await repo.is_done_today(habit["id"], today)
         mark = "✅" if done else "⬜"
@@ -175,8 +180,120 @@ async def show_total_stats(callback_query: CallbackQuery, repo: HabitRepository)
     buf = build_line_chart(data, "Продуктивность за всё время")
     photo = BufferedInputFile(buf.read(), filename="total.png")
     await callback_query.message.answer_photo(photo)
-            
+
+@handler_router.message(Command("notifications"))
+async def notifications_menu(message: Message):
+    await message.answer("""Меню уведомлений📣:
+Здесь ты можешь добавить уведомления чтобы не забыввать о своих привычках!
+А также посмотреть все активные уведомления, или же удалить то которое уже не нужно""", reply_markup=notifications_kb)
+
+@handler_router.callback_query(F.data == "list_not")
+async def show_notifications(callback_query: CallbackQuery, repo: HabitRepository):
+    user = await repo.get_or_create_user(callback_query.from_user.id)
+    notes = await repo.get_notifications(user["id"])
+    if not notes:
+        builder = InlineKeyboardBuilder()
+        builder.row(InlineKeyboardButton(text="🔙 Назад", callback_data="notify_menu"))
+        
+        await callback_query.message.edit_text("У вас ещё нет активных уведомлений 📭", reply_markup=builder.as_markup())
+        return
     
+    text = generate_text(notes)
+    
+    kb = build_notifications_keyboard(notes)
+    
+    await callback_query.message.edit_text(
+        text, 
+        reply_markup=kb,
+        parse_mode="Markdown"
+    )
+
+def generate_text(notes: list):
+    if not notes:
+        return "У вас ещё нет активных уведомлений 📭"
+    
+    text = "📋 *Твои активные напоминания:*\n\n"
+    for i, note in enumerate(notes, start=1):
+        text += f"ID.{i} - ⏰ {note['hour']:02}:{note['minute']:02}\n"
+            
+    text += "\n*Нажми на время ниже, чтобы удалить напоминание:*"
+    return text
+    
+
+@handler_router.callback_query(F.data.startswith("delnote_"))
+async def delete_notification(callback_query: CallbackQuery, repo:HabitRepository):
+    not_id = int(callback_query.data.split("_")[1])
+    await repo.delete_notification(not_id)
+    await callback_query.answer("Напоминание успешно удалено!")
+    
+    user = await repo.get_or_create_user(callback_query.from_user.id)
+    notes = await repo.get_notifications(user["id"])
+    
+    if not notes:
+            builder = InlineKeyboardBuilder()
+            builder.row(InlineKeyboardButton(text="🔙 Назад", callback_data="notify_menu"))
+            await callback_query.message.edit_text("У вас ещё нет активных уведомлений 📭", reply_markup=builder.as_markup())
+            return
+    else:
+        text = generate_text(notes)
+        kb = build_notifications_keyboard(notes)
+        await callback_query.message.edit_text(text=text, reply_markup=kb, parse_mode="Markdown")
+        
+@handler_router.callback_query(F.data == "add_not")
+async def add_notification(callback_query: CallbackQuery, state: FSMContext):
+    await callback_query.answer()
+    await state.set_state(Registration.waiting_for_time)
+    await callback_query.message.answer("Введите время уведомления в формате ЧЧ:ММ (например, 08:30):")
+    
+@handler_router.message(StateFilter(Registration.waiting_for_time))
+async def get_notification_time(message: Message, state: FSMContext, repo: HabitRepository):
+    time = message.text
+    parts = time.split(":")
+    if len(parts) == 2 and all(part.isdigit() for part in parts):
+        hour, minute = map(int, parts)
+        if 0 <= hour < 24 and 0 <= minute < 60:
+            user = await repo.get_or_create_user(message.from_user.id)
+            await repo.add_notification(user["id"], hour, minute)
+            await message.answer(f"Напоминание успешно добавлено на {hour:02d}:{minute:02d}!")
+            await state.clear()
+    else:
+        await message.answer("Неверный формат времени. Пожалуйста, используйте формат ЧЧ:ММ (например, 08:30).")
+        return
+        
+    
+async def send_notifications_for_current_time(bot, current_hour: int, current_minute: int, repo: HabitRepository):
+    async with aiosqlite.connect(repo.db_path) as db:
+        # Тот самый магический запрос с JOIN
+        query = """
+                SELECT users.tg_id 
+                FROM notifications 
+                JOIN users ON notifications.user_id = users.id 
+                WHERE notifications.hour = ? AND notifications.minute = ?
+        """
+        
+        async with db.execute(query, (current_hour, current_minute)) as cursor:
+            # Получаем список всех, кому нужно отправить уведомление прямо сейчас
+            users_to_notify = await cursor.fetchall()
+            
+            for row in users_to_notify:
+                tg_id = row[0] # Достаем tg_id из результата
+                
+                try:
+                    # Отправляем сообщение пользователю
+                    await bot.send_message(
+                        chat_id=tg_id, 
+                        text="⏰ Привет! Напоминаю о твоих привычках!"
+                    )
+                except Exception as e:
+                    print(f"Не удалось отправить уведомление {tg_id}: {e}")
+
+
+    
+
+        
+        
+        
+        
     
     
     

@@ -26,7 +26,7 @@ class HabitRepository:
                     status TEXT,
                     weekdays TEXT,
                     created_at TEXT,
-                    FOREIGN KEY (user_id) REFERENCES users (id)
+                    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
                 )
             """)
             await db.commit()
@@ -39,7 +39,36 @@ class HabitRepository:
                             )
                             """)
             await db.commit()
-
+            await db.execute("""
+                        CREATE TABLE IF NOT EXISTS notifications (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            tg_id INTEGER,
+                            user_id INTEGER,
+                            hour INTEGER,
+                            minute INTEGER,
+                            FOREIGN KEY (user_id) REFERENCES users (id),
+                            FOREIGN KEY (tg_id) REFERENCES users (tg_id)
+                        ) """)
+            await db.commit()
+    
+    async def add_notification(self, user_id: int, hour: int, minute: int):
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("INSERT INTO notifications (user_id, hour, minute) VALUES (?, ?, ?)", (user_id, hour, minute))
+            await db.commit()
+            
+    async def delete_notification(self, notification_id: int):
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("PRAGMA foreign_keys = ON")
+            await db.execute("DELETE FROM notifications WHERE id = ?", (notification_id,))
+            await db.commit()
+            
+    async def get_notifications(self, user_id: int) -> list[Row]:
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute("SELECT * FROM notifications WHERE user_id = ?", (user_id,))
+            notifications = await cursor.fetchall()
+            return notifications
+    
     async def get_or_create_user(self, tg_id: int):
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
@@ -105,7 +134,15 @@ class HabitRepository:
                         (habit_id, date_from, date_to))
             logs = await cursor.fetchall()
             return logs
-
+        
+    async def get_all_users(self) -> list[Row]:
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute("SELECT * FROM users")
+            users = await cursor.fetchall()
+            return users
+        
+    
         
     
 
