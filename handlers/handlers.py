@@ -75,7 +75,7 @@ async def list_habits(callback_query: CallbackQuery, repo: HabitRepository):
 @handler_router.callback_query(F.data.startswith("done_"))
 async def mark_h_done(callback_query: CallbackQuery, repo: HabitRepository):
     habit_id = int(callback_query.data.split("_")[1])
-    today = datetime.date.today().isoformat()
+    today = datetime.today().date().isoformat()
     success = await repo.mark_habit_done(habit_id, today)
     if success:
         await callback_query.message.edit_reply_markup(reply_markup=build_habit_done(habit_id))
@@ -103,7 +103,7 @@ async def show_streak(callback_query: CallbackQuery, repo: HabitRepository):
     if not habits:
         await callback_query.message.answer("У вас ещё нет привычек")
         return
-    today = datetime.date.today().isoformat()
+    today = datetime.today().date().isoformat()
     lines = []
     for habit in habits:
         logs = await repo.get_habit_logs(habit["id"], habit["created_at"], today)
