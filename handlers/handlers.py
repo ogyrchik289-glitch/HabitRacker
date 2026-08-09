@@ -1,5 +1,5 @@
 import asyncio
-import datetime
+from datetime import datetime
 from aiogram import Router, Bot
 from aiogram import F
 from aiogram.types import Message, CallbackQuery
@@ -261,7 +261,7 @@ async def get_notification_time(message: Message, state: FSMContext, repo: Habit
         return
         
     
-async def send_notifications_for_current_time(bot, current_hour: int, current_minute: int, repo: HabitRepository):
+async def send_notifications_for_current_time(bot, repo: HabitRepository):
     async with aiosqlite.connect(repo.db_path) as db:
         # Тот самый магический запрос с JOIN
         query = """
@@ -270,7 +270,9 @@ async def send_notifications_for_current_time(bot, current_hour: int, current_mi
                 JOIN users ON notifications.user_id = users.id 
                 WHERE notifications.hour = ? AND notifications.minute = ?
         """
-        
+        now = datetime.now()
+        current_hour = now.hour 
+        current_minute = now.minute
         async with db.execute(query, (current_hour, current_minute)) as cursor:
             # Получаем список всех, кому нужно отправить уведомление прямо сейчас
             users_to_notify = await cursor.fetchall()

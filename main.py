@@ -5,7 +5,6 @@ from handlers.handlers import handler_router
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from handlers.quotes import motivation_task
 from handlers.handlers import send_notifications_for_current_time
-import datetime
 import asyncio
 
 async def main():
@@ -16,14 +15,13 @@ async def main():
     dp = Dispatcher()
     dp.include_router(handler_router)
     scheduler = AsyncIOScheduler()
-    now = datetime.now()
-    current_hour = now.hour
-    current_minute = now.minute
+    
+    
     scheduler.add_job(
         send_notifications_for_current_time,
         trigger="cron",
         minute="*",
-        kwargs={"bot": bot, "current_hour": current_hour, "current_minute": current_minute, "repo": repo}
+        kwargs={"bot": bot, "repo": repo}
         
     )
     scheduler.add_job(
