@@ -32,7 +32,7 @@ async def main():
         kwargs={"bot": bot, "repo": repo}
     )
     scheduler.start()
-    await dp.start_polling(bot)
+    await dp.start_polling(bot, repo=repo)
     
     
 if __name__ == "__main__":

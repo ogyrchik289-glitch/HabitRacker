@@ -214,8 +214,8 @@ def generate_text(notes: list):
         return "У вас ещё нет активных уведомлений 📭"
     
     text = "📋 *Твои активные напоминания:*\n\n"
-    for i, note in enumerate(notes, start=1):
-        text += f"ID.{i} - ⏰ {note['hour']:02}:{note['minute']:02}\n"
+    for note in notes:
+        text += f"ID.{note['id']} - ⏰ {note['hour']:02}:{note['minute']:02}\n"
             
     text += "\n*Нажми на время ниже, чтобы удалить напоминание:*"
     return text
@@ -258,7 +258,7 @@ async def get_notification_time(message: Message, state: FSMContext, repo: Habit
             await message.answer(f"Напоминание успешно добавлено на {hour:02d}:{minute:02d}!")
             await state.clear()
     else:
-        await message.answer("Неверный формат времени. Пожалуйста, используйте формат ЧЧ:ММ (например, 08:30).")
+        await message.answer("Часы должны быть 0-23, минуты 0-59. Попробуй ещё раз.")
         return
         
     
