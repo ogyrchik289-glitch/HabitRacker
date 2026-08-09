@@ -193,7 +193,7 @@ async def show_notifications(callback_query: CallbackQuery, repo: HabitRepositor
     user = await repo.get_or_create_user(callback_query.from_user.id)
     notes = await repo.get_notifications(user["id"])
     if not notes:
-        await callback_query.message.edit_text("У вас ещё нет активных уведомлений 📭", reply_markup=builder.as_markup())
+        await callback_query.message.edit_text("У вас ещё нет активных уведомлений 📭")
         return
     
     text = generate_text(notes)

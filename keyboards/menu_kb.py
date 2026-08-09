@@ -100,8 +100,6 @@ def build_notifications_keyboard(notifications: list) -> InlineKeyboardMarkup:
             callback_data=f"delnote_{note['id']}"
         )
     builder.adjust(1) 
-    builder.row(
-        InlineKeyboardButton(text="🔙 Назад", callback_data="menu")
-    )
+    
     
     return builder.as_markup()
