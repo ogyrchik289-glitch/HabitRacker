@@ -33,7 +33,7 @@ async def start_menu(message: Message, repo: HabitRepository):
 
 Каждый день, который ты отмечаешь — кирпичик в стену твоей новой рутины. А я буду считать твой стрик 🔥, показывать прогресс графиками и мягко напоминать, что "завтра" — не лучший день для старта, лучший — сегодня.
 
-Готов? Жми на кнопку и добавляй первую привычку 👇""", reply_markup=menu_keyboard)
+Хочешь прогрессировать и держать дисциплину? Жми на кнопку и добавляй первую привычку 👇""", reply_markup=menu_keyboard)
     
 @handler_router.message(Command("menu"))    
 async def show_menu(message: Message):
@@ -44,7 +44,8 @@ async def command_list(message: Message):
     await message.answer(""" Вот доступный список команд 👇
         /start - запуск бота
         /menu - вывести меню
-        /statistic - меню статистики""")
+        /statistic - меню статистики
+        /notifications - настроить уведомления""")
 
 @handler_router.callback_query(F.data == "add_habit")
 async def start_adding(callback_query: CallbackQuery, state: FSMContext):
